@@ -42,6 +42,10 @@ export class TenantGuard implements CanActivate {
 
       request.organization = defaultMembership.organization;
       request.membership = defaultMembership;
+      request.branch = await this.resolveBranch(
+        request.headers['x-branch-id'],
+        defaultMembership.organization.id,
+      );
       return true;
     }
 
@@ -72,6 +76,31 @@ export class TenantGuard implements CanActivate {
 
     request.organization = membership.organization;
     request.membership = membership;
+    request.branch = await this.resolveBranch(
+      request.headers['x-branch-id'],
+      membership.organization.id,
+    );
     return true;
+  }
+
+  private async resolveBranch(
+    rawBranchId: string | string[] | undefined,
+    organizationId: string,
+  ) {
+    if (!rawBranchId) return null;
+    const branchId = Array.isArray(rawBranchId) ? rawBranchId[0] : String(rawBranchId).trim();
+    if (!branchId) return null;
+
+    const branch = await this.prisma.branch.findUnique({
+      where: { id: branchId },
+    });
+
+    if (!branch || branch.organizationId !== organizationId) {
+      throw new ForbiddenException(
+        'Access denied: Selected branch does not belong to the active business workspace',
+      );
+    }
+
+    return branch;
   }
 }

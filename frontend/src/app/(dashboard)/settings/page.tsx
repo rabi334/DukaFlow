@@ -19,14 +19,16 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function SettingsPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion, refreshContext } = useBusiness();
   const [business, setBusiness] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
   const [invitations, setInvitations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
-  const [userRole, setUserRole] = useState('Staff');
+  const userRole = contextRole || 'staff';
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -51,10 +53,13 @@ export default function SettingsPage() {
   });
 
   const loadData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
     setForbidden(false);
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'Staff').toLowerCase();
-    setUserRole(role);
+    setBusiness(null);
+    setMembers([]);
+    setInvitations([]);
+    const role = (contextRole || 'staff').toLowerCase();
 
     if (role !== 'owner') {
       setForbidden(true);
@@ -95,14 +100,17 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!contextLoading && activeOrg) {
+      loadData();
+    }
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       await api.patch('/api/v1/business/settings', form);
+      await refreshContext();
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
       await loadData();

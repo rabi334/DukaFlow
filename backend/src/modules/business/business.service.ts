@@ -118,6 +118,13 @@ export class BusinessService {
     return org;
   }
 
+  async getBranches(organizationId: string) {
+    return this.prisma.branch.findMany({
+      where: { organizationId },
+      orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
+    });
+  }
+
   async updateSettings(organizationId: string, dto: UpdateSettingsDto) {
     if (dto.timezone !== undefined) {
       if (!isValidIanaTimezone(dto.timezone.trim())) {

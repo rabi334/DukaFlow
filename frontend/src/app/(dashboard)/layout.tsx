@@ -21,7 +21,6 @@ export default function DashboardLayout({
         <Header
           onOpenMobileMenu={() => setMobileOpen(true)}
           title="GatiiFlow Dashboard"
-          subtitle="Addis Supermarket • Mega Building Branch"
         />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}

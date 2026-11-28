@@ -23,15 +23,17 @@ import {
 } from 'lucide-react';
 import { api, formatETB } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function PurchasesPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion } = useBusiness();
   const [activeTab, setActiveTab] = useState<'orders' | 'suppliers'>('orders');
   const [purchases, setPurchases] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
-  const [userRole, setUserRole] = useState('Staff');
+  const userRole = contextRole || 'staff';
 
   // Filters
   const [poSearch, setPoSearch] = useState('');
@@ -74,10 +76,13 @@ export default function PurchasesPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const loadData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
     setForbidden(false);
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'Staff').toLowerCase();
-    setUserRole(role);
+    setPurchases([]);
+    setSuppliers([]);
+    setProducts([]);
+    const role = (contextRole || 'staff').toLowerCase();
 
     if (role === 'cashier') {
       setForbidden(true);
@@ -106,8 +111,10 @@ export default function PurchasesPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!contextLoading && activeOrg) {
+      loadData();
+    }
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // PO Line Handlers
   const addPoLine = () => {

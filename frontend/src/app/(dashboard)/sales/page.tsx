@@ -20,12 +20,14 @@ import {
 } from 'lucide-react';
 import { api, formatETB } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function SalesHistoryPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion } = useBusiness();
   const [sales, setSales] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
-  const [userRole, setUserRole] = useState('cashier');
+  const userRole = contextRole || 'cashier';
   const [currentUserId, setCurrentUserId] = useState('');
 
   // Filters
@@ -51,11 +53,12 @@ export default function SalesHistoryPage() {
   const [returnSuccess, setReturnSuccess] = useState('');
 
   const loadSales = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
     setForbidden(false);
+    setSales([]);
 
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'cashier').toLowerCase();
-    setUserRole(role);
+    const role = (contextRole || 'cashier').toLowerCase();
 
     if (role === 'inventory_staff' || role === 'inventory') {
       setForbidden(true);
@@ -95,8 +98,10 @@ export default function SalesHistoryPage() {
   };
 
   useEffect(() => {
-    loadSales();
-  }, [startDate, endDate, selectedCashier]);
+    if (!contextLoading && activeOrg) {
+      loadSales();
+    }
+  }, [startDate, endDate, selectedCashier, contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -43,6 +43,13 @@ export class BusinessController {
     return this.businessService.getCurrentBusiness(org.id);
   }
 
+  @Get('branches')
+  @UseGuards(AuthGuard, TenantGuard, RolesGuard, PermissionsGuard)
+  @Roles('owner', 'manager', 'cashier', 'inventory_staff')
+  async getBranches(@CurrentTenant() org: any) {
+    return this.businessService.getBranches(org.id);
+  }
+
   @Patch('settings')
   @UseGuards(AuthGuard, TenantGuard, RolesGuard, PermissionsGuard)
   @Roles('owner')

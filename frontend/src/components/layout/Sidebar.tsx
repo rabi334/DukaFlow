@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Store,
   LayoutDashboard,
@@ -17,7 +17,7 @@ import {
   Building,
   BarChart3,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { useBusiness } from '@/context/BusinessContext';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -38,76 +38,22 @@ const navItems = [
 
 export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
+  const {
+    isLoading,
+    user,
+    workspaces,
+    activeOrg,
+    activeBranch,
+    userRole,
+    switchOrganization,
+    switchBranch,
+    logout,
+  } = useBusiness();
 
-  const [userName, setUserName] = useState('User');
-  const [userRole, setUserRole] = useState('Staff');
-  const [shopName, setShopName] = useState('My Shop');
-  const [shopCity, setShopCity] = useState('Addis Ababa');
-
-  useEffect(() => {
-    // 1. Initial state from local storage (supporting both gatiiflow_* and legacy dukaflow_*)
-    if (typeof window !== 'undefined') {
-      const storedName = localStorage.getItem('gatiiflow_user_name') || localStorage.getItem('dukaflow_user_name');
-      const storedRole = localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role');
-      const storedShop = localStorage.getItem('gatiiflow_active_org_name') || localStorage.getItem('dukaflow_active_org_name');
-      if (storedName) setUserName(storedName);
-      if (storedRole) setUserRole(storedRole);
-      if (storedShop) setShopName(storedShop);
-    }
-
-    // 2. Fetch authenticated profile
-    api
-      .get('/api/v1/auth/me')
-      .then((res) => {
-        const { user, workspaces } = res.data;
-        if (user?.name) {
-          setUserName(user.name);
-          localStorage.setItem('gatiiflow_user_name', user.name);
-        }
-
-        const activeOrgId = localStorage.getItem('gatiiflow_active_org_id') || localStorage.getItem('dukaflow_active_org_id');
-        const activeWs =
-          workspaces?.find((w: any) => w.id === activeOrgId) || workspaces?.[0];
-
-        if (activeWs) {
-          setShopName(activeWs.name);
-          setShopCity(activeWs.city || 'Addis Ababa');
-          const cleanRole = (activeWs.role || 'Member').toLowerCase();
-          setUserRole(cleanRole);
-          localStorage.setItem('gatiiflow_user_role', cleanRole);
-          localStorage.setItem('gatiiflow_active_org_id', activeWs.id);
-          localStorage.setItem('gatiiflow_active_org_name', activeWs.name);
-        }
-      })
-      .catch(() => {
-        // Interceptor handles 401 redirect
-      });
-  }, []);
+  const userName = user?.name || 'User';
 
   const handleLogout = async () => {
-    try {
-      await api.post('/api/v1/auth/logout');
-    } catch {
-      // Proceed even if network logout fails
-    } finally {
-      if (typeof window !== 'undefined') {
-        // Clear both gatiiflow and legacy dukaflow keys
-        const keysToRemove = [
-          'gatiiflow_session_token', 'dukaflow_session_token',
-          'gatiiflow_user_email', 'dukaflow_user_email',
-          'gatiiflow_user_name', 'dukaflow_user_name',
-          'gatiiflow_user_role', 'dukaflow_user_role',
-          'gatiiflow_active_org_id', 'dukaflow_active_org_id',
-          'gatiiflow_active_org_name', 'dukaflow_active_org_name'
-        ];
-        keysToRemove.forEach(k => {
-          sessionStorage.removeItem(k);
-          localStorage.removeItem(k);
-        });
-      }
-      router.push('/login');
-    }
+    await logout();
   };
 
   const userInitials = userName
@@ -181,22 +127,83 @@ export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
         </div>
 
         {/* Active Workspace Pill */}
-        <div className="p-4 mx-4 my-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800">
+        <div
+          data-testid="sidebar-active-shop"
+          className="p-4 mx-4 my-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800"
+        >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium mb-1">
             <span className="flex items-center gap-1">
               <Building className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>ACTIVE SHOP</span>
             </span>
             <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
-              ETB
+              {isLoading ? '...' : activeOrg?.currency || 'ETB'}
             </span>
           </div>
-          <p className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate">
-            {shopName}
-          </p>
-          <p className="text-xs text-slate-400 dark:text-slate-500 truncate">
-            {shopCity}
-          </p>
+          {isLoading ? (
+            <div className="space-y-1.5 py-0.5 animate-pulse" data-testid="sidebar-loading">
+              <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-700" />
+              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-700" />
+            </div>
+          ) : activeOrg ? (
+            <>
+              {workspaces.length > 1 ? (
+                <select
+                  aria-label="Switch active organization"
+                  data-testid="org-switcher"
+                  value={activeOrg.id}
+                  onChange={(e) => {
+                    switchOrganization(e.target.value).catch(() => {});
+                  }}
+                  className="w-full font-semibold text-sm text-slate-800 dark:text-slate-200 bg-transparent border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 mt-0.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  {workspaces.map((ws) => (
+                    <option key={ws.id} value={ws.id} className="bg-white dark:bg-slate-900">
+                      {ws.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p
+                  data-testid="sidebar-org-name"
+                  className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate"
+                >
+                  {activeOrg.name}
+                </p>
+              )}
+
+              {(activeOrg.branches?.length || 0) > 1 ? (
+                <select
+                  aria-label="Switch active branch"
+                  data-testid="branch-switcher"
+                  value={activeBranch?.id || ''}
+                  onChange={(e) => {
+                    switchBranch(e.target.value || null).catch(() => {});
+                  }}
+                  className="w-full text-xs text-slate-600 dark:text-slate-300 bg-transparent border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 mt-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                  {activeOrg.branches.map((br) => (
+                    <option key={br.id} value={br.id} className="bg-white dark:bg-slate-900">
+                      {br.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p
+                  data-testid="sidebar-org-subtext"
+                  className="text-xs text-slate-400 dark:text-slate-500 truncate mt-0.5"
+                >
+                  {activeBranch
+                    ? activeBranch.name
+                    : activeOrg.city || activeOrg.businessType || 'Active Workspace'}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-slate-400 dark:text-slate-500 truncate">
+              No active workspace
+            </p>
+          )}
         </div>
 
         {/* Navigation Links */}

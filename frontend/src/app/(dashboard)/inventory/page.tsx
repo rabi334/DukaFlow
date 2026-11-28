@@ -15,14 +15,16 @@ import {
 } from 'lucide-react';
 import { api, formatETB } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function InventoryPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion } = useBusiness();
   const [inventory, setInventory] = useState<any[]>([]);
   const [movements, setMovements] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'levels' | 'movements'>('levels');
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
-  const [userRole, setUserRole] = useState('Staff');
+  const userRole = contextRole || 'staff';
   const [searchQuery, setSearchQuery] = useState('');
   const [lowStockFilter, setLowStockFilter] = useState(false);
 
@@ -35,10 +37,12 @@ export default function InventoryPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
     setForbidden(false);
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'Staff').toLowerCase();
-    setUserRole(role);
+    setInventory([]);
+    setMovements([]);
+    const role = (contextRole || 'staff').toLowerCase();
 
     if (role === 'cashier') {
       setForbidden(true);
@@ -65,8 +69,10 @@ export default function InventoryPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!contextLoading && activeOrg) {
+      loadData();
+    }
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // Filter inventory
   const filteredInventory = inventory.filter((item) => {

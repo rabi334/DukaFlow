@@ -29,6 +29,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { api, formatETB } from '@/lib/api';
+import { useBusiness } from '@/context/BusinessContext';
 
 const cardVariants: Variants = {
   hidden: { opacity: 0, y: 15 },
@@ -44,38 +45,26 @@ const cardVariants: Variants = {
 };
 
 export default function DashboardPage() {
+  const {
+    isLoading: contextLoading,
+    activeOrg,
+    activeBranch,
+    userRole: contextRole,
+    contextVersion,
+  } = useBusiness();
   const [loading, setLoading] = useState(true);
-  const [userRole, setUserRole] = useState('owner');
+  const userRole = contextRole || 'owner';
   const [data, setData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
   const loadRoleAndData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
-    let role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || '').toLowerCase().trim();
+    setData(null);
+    setChartData([]);
+    const role = (contextRole || 'owner').toLowerCase().trim();
 
-    try {
-      // 1. Refresh active role from /api/v1/auth/me
-      const meRes = await api.get('/api/v1/auth/me');
-      const activeOrgId = localStorage.getItem('gatiiflow_active_org_id') || localStorage.getItem('dukaflow_active_org_id');
-      const activeWs =
-        meRes.data.workspaces?.find((w: any) => w.id === activeOrgId) ||
-        meRes.data.workspaces?.[0];
-
-      if (activeWs?.role) {
-        role = activeWs.role.toLowerCase().trim();
-        setUserRole(role);
-        localStorage.setItem('gatiiflow_user_role', role);
-      }
-    } catch {
-      // Keep existing role if /me fails
-    }
-
-    if (!role) {
-      role = 'owner';
-      setUserRole(role);
-    }
-
-    // 2. Fetch role-specific endpoint
+    // Fetch role-specific endpoint for the resolved active organization
     try {
       if (role === 'cashier') {
         const res = await api.get('/api/v1/reports/cashier-summary');
@@ -100,8 +89,10 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    loadRoleAndData();
-  }, []);
+    if (!contextLoading && activeOrg) {
+      loadRoleAndData();
+    }
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // ==========================================
   // VIEW 1: CASHIER SHIFT DASHBOARD
@@ -843,7 +834,7 @@ export default function DashboardPage() {
               Shop Status
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Addis Supermarket configuration
+              {activeOrg?.name ? `${activeOrg.name} configuration` : 'Business configuration'}
             </p>
 
             <div className="space-y-3.5">

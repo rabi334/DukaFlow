@@ -143,7 +143,19 @@ export class AuthService {
     const memberships = await this.prisma.member.findMany({
       where: { userId },
       include: {
-        organization: true,
+        organization: {
+          include: {
+            branches: {
+              orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                isMain: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -156,8 +168,10 @@ export class AuthService {
         currency: m.organization.currency,
         businessType: m.organization.businessType,
         city: m.organization.city,
+        address: m.organization.address,
         role: m.role,
         status: m.status,
+        branches: m.organization.branches,
       })),
     };
   }

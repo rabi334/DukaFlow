@@ -13,13 +13,15 @@ import {
 } from 'lucide-react';
 import { api, formatETB } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function ExpensesPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion } = useBusiness();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
-  const [userRole, setUserRole] = useState('Staff');
+  const userRole = contextRole || 'staff';
   const [selectedCat, setSelectedCat] = useState('all');
 
   // Modal
@@ -34,10 +36,11 @@ export default function ExpensesPage() {
   });
 
   const loadData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
     setForbidden(false);
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'Staff').toLowerCase();
-    setUserRole(role);
+    setExpenses([]);
+    const role = (contextRole || 'staff').toLowerCase();
 
     if (role === 'cashier' || role === 'inventory_staff') {
       setForbidden(true);
@@ -64,8 +67,10 @@ export default function ExpensesPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!contextLoading && activeOrg) {
+      loadData();
+    }
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   const totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
 

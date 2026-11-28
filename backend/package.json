@@ -23,6 +23,8 @@
     "test:vat-timezone": "ts-node test/run-vat-and-timezone-tests.ts",
     "test:final-audit": "ts-node test/run-final-audit-tests.ts",
     "test:phase4": "ts-node test/run-phase4-tests.ts",
+    "test:context": "ts-node test/run-context-consistency-tests.ts",
+    "test:frontend-context": "ts-node test/run-frontend-context-tests.ts",
     "test:verify": "ts-node test/system-verify.ts"
   },
   "dependencies": {

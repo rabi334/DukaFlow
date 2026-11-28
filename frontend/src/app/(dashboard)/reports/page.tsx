@@ -42,14 +42,22 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { api, formatETB } from '@/lib/api';
+import { useBusiness } from '@/context/BusinessContext';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6', '#f97316'];
 
 export default function ReportsPage() {
+  const {
+    isLoading: contextLoading,
+    activeOrg,
+    activeBranch,
+    userRole: contextRole,
+    contextVersion,
+  } = useBusiness();
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [loading, setLoading] = useState<boolean>(true);
   const [exporting, setExporting] = useState<boolean>(false);
-  const [userRole, setUserRole] = useState<string>('owner');
+  const userRole = contextRole || 'owner';
 
   // Filters
   const [preset, setPreset] = useState<string>('this_month');
@@ -74,21 +82,24 @@ export default function ReportsPage() {
   const [expensesSummary, setExpensesSummary] = useState<any>(null);
   const [staffPerformance, setStaffPerformance] = useState<any>(null);
 
-  // Load user role
+  // Clear stale tenant-specific report states when active organization/branch changes
   useEffect(() => {
-    let role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'owner').toLowerCase().trim();
-    api.get('/api/v1/auth/me')
-      .then((res) => {
-        const activeOrgId = localStorage.getItem('gatiiflow_active_org_id') || localStorage.getItem('dukaflow_active_org_id');
-        const activeWs = res.data.workspaces?.find((w: any) => w.id === activeOrgId) || res.data.workspaces?.[0];
-        if (activeWs?.role) {
-          role = activeWs.role.toLowerCase().trim();
-          setUserRole(role);
-          localStorage.setItem('gatiiflow_user_role', role);
-        }
-      })
-      .catch(() => setUserRole(role));
-  }, []);
+    setDashboardData(null);
+    setSalesSummary(null);
+    setSalesDetails(null);
+    setProfitLoss(null);
+    setCashFlow(null);
+    setReceivables(null);
+    setTaxSummary(null);
+    setInventoryValuation(null);
+    setInventoryMovements(null);
+    setProductPerformance(null);
+    setPurchasesSummary(null);
+    setPurchasesSuppliers(null);
+    setPurchasesHistory(null);
+    setExpensesSummary(null);
+    setStaffPerformance(null);
+  }, [activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // Fetch report data according to active tab
   const fetchReportData = async () => {
@@ -164,8 +175,10 @@ export default function ReportsPage() {
   };
 
   useEffect(() => {
-    fetchReportData();
-  }, [activeTab, preset, startDate, endDate]);
+    if (!contextLoading && activeOrg) {
+      fetchReportData();
+    }
+  }, [activeTab, preset, startDate, endDate, contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // CSV Export handler
   const handleExportCsv = async () => {

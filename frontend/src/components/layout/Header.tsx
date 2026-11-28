@@ -2,8 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Menu, CreditCard, Bell } from 'lucide-react';
+import { Menu, CreditCard } from 'lucide-react';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useBusiness, formatHeaderBusinessLabel } from '@/context/BusinessContext';
 
 interface HeaderProps {
   onOpenMobileMenu: () => void;
@@ -12,6 +13,9 @@ interface HeaderProps {
 }
 
 export function Header({ onOpenMobileMenu, title, subtitle }: HeaderProps) {
+  const { isLoading, activeOrg, activeBranch } = useBusiness();
+  const resolvedSubtitle = subtitle ?? formatHeaderBusinessLabel(activeOrg, activeBranch);
+
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6">
       <div className="flex items-center gap-3">
@@ -27,11 +31,19 @@ export function Header({ onOpenMobileMenu, title, subtitle }: HeaderProps) {
           <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight">
             {title}
           </h1>
-          {subtitle && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-              {subtitle}
+          {!subtitle && isLoading ? (
+            <div
+              data-testid="header-loading"
+              className="h-3.5 w-36 mt-1 rounded bg-slate-200 dark:bg-slate-700 animate-pulse hidden sm:block"
+            />
+          ) : resolvedSubtitle ? (
+            <p
+              data-testid="header-business-identity"
+              className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block"
+            >
+              {resolvedSubtitle}
             </p>
-          )}
+          ) : null}
         </div>
       </div>
 

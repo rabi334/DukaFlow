@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { api, formatETB } from '@/lib/api';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useBusiness, formatHeaderBusinessLabel } from '@/context/BusinessContext';
 
 interface CartItem {
   id: string;
@@ -33,6 +34,12 @@ interface CartItem {
 }
 
 export default function PosPage() {
+  const {
+    isLoading: contextLoading,
+    activeOrg,
+    activeBranch,
+    contextVersion,
+  } = useBusiness();
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -69,8 +76,13 @@ export default function PosPage() {
   };
 
   useEffect(() => {
+    if (contextLoading || !activeOrg) return;
+    setCart([]);
+    setCompletedSale(null);
+    setProducts([]);
+    setCategories([]);
     loadCatalog();
-  }, []);
+  }, [contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   // Filter products by category & search
   const filteredProducts = products.filter((p) => {
@@ -189,8 +201,15 @@ export default function PosPage() {
                 Live POS
               </span>
             </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
-              Addis Supermarket • Cashier Mode
+            <p
+              data-testid="pos-business-identity"
+              className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block"
+            >
+              {contextLoading
+                ? 'Loading workspace...'
+                : activeOrg
+                ? `${formatHeaderBusinessLabel(activeOrg, activeBranch)} • Cashier Mode`
+                : 'Cashier Mode'}
             </p>
           </div>
         </div>
@@ -666,9 +685,13 @@ export default function PosPage() {
               <div id="thermal-receipt" className="p-6 font-mono text-xs text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 space-y-3">
                 <div className="text-center space-y-1">
                   <h4 className="font-extrabold text-sm uppercase tracking-wide">
-                    {completedSale.organization?.name || 'ADDIS SUPERMARKET'}
+                    {completedSale.organization?.name || activeOrg?.name || 'GatiiFlow Business'}
                   </h4>
-                  <p className="text-[11px] text-slate-500">{completedSale.organization?.address || 'Bole Road, Mega Building'}</p>
+                  {(completedSale.organization?.address || activeOrg?.address || activeOrg?.city) && (
+                    <p className="text-[11px] text-slate-500">
+                      {completedSale.organization?.address || activeOrg?.address || activeOrg?.city}
+                    </p>
+                  )}
                   <p className="text-[11px] text-slate-500">TIN: {completedSale.organization?.tinNumber || '0012345678'}</p>
                 </div>
 

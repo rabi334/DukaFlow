@@ -18,15 +18,17 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { api, formatETB } from '@/lib/api';
+import { useBusiness } from '@/context/BusinessContext';
 
 export default function ProductsPage() {
+  const { isLoading: contextLoading, activeOrg, activeBranch, userRole: contextRole, contextVersion } = useBusiness();
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('all');
   const [viewTab, setViewTab] = useState<'active' | 'archived'>('active');
-  const [userRole, setUserRole] = useState('owner');
+  const userRole = contextRole || 'owner';
 
   // Modals
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -66,9 +68,10 @@ export default function ProductsPage() {
   const [newCatDesc, setNewCatDesc] = useState('');
 
   const loadData = async () => {
+    if (contextLoading || !activeOrg) return;
     setLoading(true);
-    const role = (localStorage.getItem('gatiiflow_user_role') || localStorage.getItem('dukaflow_user_role') || 'owner').toLowerCase();
-    setUserRole(role);
+    setProducts([]);
+    setCategories([]);
 
     try {
       const [pRes, cRes] = await Promise.all([
@@ -90,8 +93,10 @@ export default function ProductsPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, [viewTab]);
+    if (!contextLoading && activeOrg) {
+      loadData();
+    }
+  }, [viewTab, contextLoading, activeOrg?.id, activeBranch?.id, contextVersion]);
 
   const filtered = products.filter((p) => {
     // Check archive state matches active tab

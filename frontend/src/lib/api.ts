@@ -30,6 +30,12 @@ api.interceptors.request.use((config) => {
     if (activeOrgId) {
       config.headers['x-organization-id'] = activeOrgId;
     }
+
+    // Attach active branch if explicitly selected
+    const activeBranchId = localStorage.getItem('gatiiflow_active_branch_id');
+    if (activeBranchId) {
+      config.headers['x-branch-id'] = activeBranchId;
+    }
   }
   return config;
 });
