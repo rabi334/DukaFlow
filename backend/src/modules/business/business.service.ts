@@ -2,8 +2,10 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException 
 import { PrismaService } from '../prisma/prisma.service';
 import { OnboardBusinessDto } from './dto/onboard-business.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { CreateStaffMemberDto } from './dto/create-staff-member.dto';
 import { MemberStatus } from '@prisma/client';
 import { normalizeRole, AppRole } from '../../common/auth/permissions';
+import { hashPassword } from 'better-auth/crypto';
 
 export function isValidIanaTimezone(timeZone: string): boolean {
   if (!timeZone || typeof timeZone !== 'string') return false;
@@ -233,6 +235,83 @@ export class BusinessService {
       include: {
         user: { select: { id: true, name: true, email: true } },
       },
+    });
+  }
+
+  async createStaffMember(
+    organizationId: string,
+    inviterRole: string,
+    dto: CreateStaffMemberDto,
+  ) {
+    const normRole = normalizeRole(dto.role);
+    if (!normRole) {
+      throw new BadRequestException(`Invalid role: ${dto.role}`);
+    }
+
+    if (normRole === AppRole.PLATFORM_ADMIN) {
+      throw new BadRequestException('Cannot assign platform admin role inside a business workspace');
+    }
+
+    if (normRole === AppRole.OWNER && normalizeRole(inviterRole) !== AppRole.OWNER) {
+      throw new ForbiddenException('Only business owners can assign the owner role');
+    }
+
+    const cleanEmail = dto.email.toLowerCase().trim();
+    const cleanName = dto.name.trim();
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: cleanEmail },
+    });
+
+    if (existingUser) {
+      throw new BadRequestException(
+        'An account with this email already exists. Use "Invite by Email" to add them to this workspace.',
+      );
+    }
+
+    const hashedPassword = await hashPassword(dto.password);
+
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: cleanName,
+          email: cleanEmail,
+          emailVerified: true,
+        },
+      });
+
+      await tx.account.create({
+        data: {
+          userId: user.id,
+          providerId: 'credential',
+          accountId: user.id,
+          password: hashedPassword,
+        },
+      });
+
+      const member = await tx.member.create({
+        data: {
+          organizationId,
+          userId: user.id,
+          role: normRole,
+          status: MemberStatus.ACTIVE,
+        },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      // Mark any pending invitations for this email in this org as accepted
+      await tx.invitation.updateMany({
+        where: {
+          organizationId,
+          email: cleanEmail,
+          status: 'pending',
+        },
+        data: { status: 'accepted' },
+      });
+
+      return member;
     });
   }
 

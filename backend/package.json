@@ -25,6 +25,7 @@
     "test:phase4": "ts-node test/run-phase4-tests.ts",
     "test:context": "ts-node test/run-context-consistency-tests.ts",
     "test:frontend-context": "ts-node --compiler-options \"{\\\"module\\\":\\\"commonjs\\\",\\\"moduleResolution\\\":\\\"node\\\"}\" --transpile-only ../frontend/test/run-frontend-context-tests.ts",
+    "test:staff-onboarding": "ts-node test/run-staff-onboarding-tests.ts",
     "test:verify": "ts-node test/system-verify.ts"
   },
   "dependencies": {

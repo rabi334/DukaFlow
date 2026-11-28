@@ -16,6 +16,7 @@ import {
   UserX,
   Clock,
   Trash2,
+  Copy,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { AccessDenied } from '@/components/common/AccessDenied';
@@ -32,12 +33,17 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  // Invite Member Modal State
+  // Invite / Create Staff Member Modal State
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [inviteMode, setInviteMode] = useState<'invite' | 'create'>('invite');
+  const [staffName, setStaffName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
   const [inviteRole, setInviteRole] = useState('cashier');
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState('');
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const [staffNotice, setStaffNotice] = useState<{ text: string; link?: string } | null>(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -121,23 +127,64 @@ export default function SettingsPage() {
     }
   };
 
+  const handleCopyInviteLink = (inviteId: string, email: string) => {
+    const link = `${window.location.origin}/register?email=${encodeURIComponent(email)}`;
+    navigator.clipboard?.writeText(link).catch(() => {});
+    setCopiedInviteId(inviteId);
+    setTimeout(() => setCopiedInviteId((prev) => (prev === inviteId ? null : prev)), 2500);
+  };
+
   const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
 
     setInviting(true);
     setInviteError('');
+    setStaffNotice(null);
     try {
-      await api.post('/api/v1/business/members/invite', {
-        email: inviteEmail.trim(),
-        role: inviteRole,
-      });
+      if (inviteMode === 'create') {
+        if (!staffName.trim() || staffPassword.length < 6) {
+          setInviteError('Please enter a full name and a password of at least 6 characters.');
+          setInviting(false);
+          return;
+        }
+        await api.post('/api/v1/business/members/create', {
+          name: staffName.trim(),
+          email: inviteEmail.trim(),
+          password: staffPassword,
+          role: inviteRole,
+        });
+        setStaffNotice({
+          text: `Staff account created for ${inviteEmail.trim()}. They can sign in immediately on /login.`,
+        });
+      } else {
+        const res = await api.post('/api/v1/business/members/invite', {
+          email: inviteEmail.trim(),
+          role: inviteRole,
+        });
+        if (res.data?.status === 'pending') {
+          const link = `${window.location.origin}/register?email=${encodeURIComponent(inviteEmail.trim())}`;
+          setStaffNotice({
+            text: `Invitation created for ${inviteEmail.trim()}. Share this signup link with them:`,
+            link,
+          });
+        } else {
+          setStaffNotice({
+            text: `${inviteEmail.trim()} already has an account and has been added directly to your team.`,
+          });
+        }
+      }
       setIsInviteOpen(false);
+      setStaffName('');
       setInviteEmail('');
+      setStaffPassword('');
       setInviteRole('cashier');
       await loadData();
     } catch (err: any) {
-      setInviteError(err.response?.data?.message || 'Failed to send staff invitation');
+      const msg = err.response?.data?.message;
+      setInviteError(
+        Array.isArray(msg) ? msg.join(', ') : msg || 'Failed to add staff member',
+      );
     } finally {
       setInviting(false);
     }
@@ -392,6 +439,43 @@ export default function SettingsPage() {
           </button>
         </div>
 
+        {staffNotice && (
+          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-800 dark:text-emerald-200 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">{staffNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setStaffNotice(null)}
+                className="text-emerald-600 dark:text-emerald-400 hover:opacity-75"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {staffNotice.link && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={staffNotice.link}
+                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(staffNotice.link!).catch(() => {});
+                    setCopiedInviteId('notice');
+                    setTimeout(() => setCopiedInviteId(null), 2500);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px]"
+                >
+                  {copiedInviteId === 'notice' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedInviteId === 'notice' ? 'Copied' : 'Copy Link'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Active Members Table */}
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {members.map((m) => {
@@ -482,13 +566,29 @@ export default function SettingsPage() {
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => handleCancelInvitation(inv.id)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    title="Cancel Invitation"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyInviteLink(inv.id, inv.email)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-[11px]"
+                      title="Copy Registration Invite Link"
+                    >
+                      {copiedInviteId === inv.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      {copiedInviteId === inv.id ? 'Copied' : 'Copy Link'}
+                    </button>
+
+                    <button
+                      onClick={() => handleCancelInvitation(inv.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      title="Cancel Invitation"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -522,10 +622,57 @@ export default function SettingsPage() {
               </button>
             </div>
 
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setInviteMode('invite');
+                  setInviteError('');
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+                  inviteMode === 'invite'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                }`}
+              >
+                Invite by Email
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInviteMode('create');
+                  setInviteError('');
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+                  inviteMode === 'create'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                }`}
+              >
+                Create Staff Login
+              </button>
+            </div>
+
             <form onSubmit={handleInviteMember} className="space-y-4">
               {inviteError && (
                 <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-600 dark:text-rose-400 font-medium">
                   {inviteError}
+                </div>
+              )}
+
+              {inviteMode === 'create' && (
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Staff Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Tigist Assefa"
+                    value={staffName}
+                    onChange={(e) => setStaffName(e.target.value)}
+                    className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
                 </div>
               )}
 
@@ -542,6 +689,23 @@ export default function SettingsPage() {
                   className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 />
               </div>
+
+              {inviteMode === 'create' && (
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Initial Password (Min 6 Characters) *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    placeholder="••••••••"
+                    value={staffPassword}
+                    onChange={(e) => setStaffPassword(e.target.value)}
+                    className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -572,7 +736,13 @@ export default function SettingsPage() {
                   disabled={inviting}
                   className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-500/20"
                 >
-                  {inviting ? 'Sending Invite...' : 'Send Invitation'}
+                  {inviting
+                    ? inviteMode === 'create'
+                      ? 'Creating Account...'
+                      : 'Sending Invite...'
+                    : inviteMode === 'create'
+                    ? 'Create Staff Login'
+                    : 'Send Invitation'}
                 </button>
               </div>
             </form>

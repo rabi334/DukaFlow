@@ -23,6 +23,7 @@ import { CurrentMembership } from '../../common/decorators/current-membership.de
 import { AppPermission } from '../../common/auth/permissions';
 import { OnboardBusinessDto } from './dto/onboard-business.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { CreateStaffMemberDto } from './dto/create-staff-member.dto';
 import { MemberStatus } from '@prisma/client';
 
 @Controller('api/v1/business')
@@ -77,6 +78,19 @@ export class BusinessController {
     @Body() body: { email: string; role: string },
   ) {
     return this.businessService.inviteMember(org.id, user.id, member.role, body.email, body.role);
+  }
+
+  @Post('members/create')
+  @UseGuards(AuthGuard, TenantGuard, RolesGuard, PermissionsGuard)
+  @Roles('owner')
+  @RequirePermissions(AppPermission.STAFF_MANAGE)
+  @HttpCode(HttpStatus.CREATED)
+  async createStaffMember(
+    @CurrentTenant() org: any,
+    @CurrentMembership() member: any,
+    @Body() dto: CreateStaffMemberDto,
+  ) {
+    return this.businessService.createStaffMember(org.id, member.role, dto);
   }
 
   @Patch('members/:id/role')

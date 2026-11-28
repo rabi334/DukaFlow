@@ -10,9 +10,10 @@ function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get('redirect');
+  const invitedEmailParam = searchParams.get('email') || '';
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(invitedEmailParam);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -78,10 +79,12 @@ function RegisterForm() {
     <div className="space-y-6">
       <div className="space-y-2">
         <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-          Create Business Account
+          {invitedEmailParam ? 'Accept Your Team Invitation' : 'Create Your Account'}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Get started with GatiiFlow to manage your shop, POS, and inventory.
+          {invitedEmailParam
+            ? `Register with ${invitedEmailParam} to join your team workspace on GatiiFlow.`
+            : 'Get started with GatiiFlow to create or join a business workspace.'}
         </p>
       </div>
 

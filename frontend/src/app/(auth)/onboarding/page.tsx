@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Store, MapPin, Phone, Building2, CheckCircle2, ArrowRight, Loader2, AlertCircle, Sparkles } from 'lucide-react';
+import { Store, MapPin, Phone, Building2, CheckCircle2, ArrowRight, Loader2, AlertCircle, Sparkles, UserPlus } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useBusiness } from '@/context/BusinessContext';
 
 const ETHIOPIAN_CITIES = [
   'Addis Ababa',
@@ -33,6 +34,12 @@ function OnboardingForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isWelcome = searchParams.get('welcome') === 'true';
+  const { refreshContext } = useBusiness();
+
+  const [checkingInvites, setCheckingInvites] = useState(true);
+  const [pendingInvitations, setPendingInvitations] = useState<any[]>([]);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const [name, setName] = useState('');
   const [city, setCity] = useState('Addis Ababa');
@@ -42,6 +49,51 @@ function OnboardingForm() {
   const [tinNumber, setTinNumber] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .get('/api/v1/business/invitations/my')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setPendingInvitations(list);
+        if (list.length === 0) {
+          setShowCreateForm(true);
+        }
+      })
+      .catch(() => {
+        setShowCreateForm(true);
+      })
+      .finally(() => {
+        setCheckingInvites(false);
+      });
+  }, []);
+
+  const handleAcceptInvitation = async (inv: any) => {
+    setErrorMessage(null);
+    setAcceptingId(inv.id);
+    try {
+      await api.post(`/api/v1/business/invitations/${inv.id}/accept`);
+      const orgId = inv.organization?.id || inv.organizationId;
+      const orgName = inv.organization?.name || '';
+      const role = (inv.role || 'cashier').toLowerCase().trim();
+      if (orgId) {
+        localStorage.setItem('gatiiflow_active_org_id', orgId);
+      }
+      if (orgName) {
+        localStorage.setItem('gatiiflow_active_org_name', orgName);
+      }
+      localStorage.setItem('gatiiflow_user_role', role);
+
+      await refreshContext();
+      router.push(role === 'cashier' ? '/pos' : '/dashboard');
+    } catch (err: any) {
+      const serverMsg =
+        err.response?.data?.message || 'Failed to accept invitation. It may have expired or been cancelled.';
+      setErrorMessage(serverMsg);
+    } finally {
+      setAcceptingId(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,29 +138,124 @@ function OnboardingForm() {
     }
   };
 
+  if (checkingInvites) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 space-y-3 text-slate-500">
+        <Loader2 className="w-7 h-7 animate-spin text-emerald-600" />
+        <p className="text-sm font-medium">Checking workspace invitations...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        {isWelcome && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/80 mb-1">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Account created successfully!</span>
+      {pendingInvitations.length > 0 && (
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/80">
+              <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Workspace Invitation Found</span>
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Join Your Team on GatiiFlow
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Accept an invitation below to start working immediately — no need to create a new business.
+            </p>
           </div>
-        )}
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-          Set Up Your Business Workspace
-        </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Enter your shop details to initialize your inventory, point-of-sale register, and tax defaults.
-        </p>
-      </div>
 
-      {errorMessage && (
-        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-3 text-rose-800 dark:text-rose-200 text-sm animate-in fade-in duration-200">
-          <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-          <div className="flex-1 font-medium">{errorMessage}</div>
+          {errorMessage && (
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-3 text-rose-800 dark:text-rose-200 text-sm">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+              <div className="flex-1 font-medium">{errorMessage}</div>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {pendingInvitations.map((inv) => {
+              const orgName = inv.organization?.name || 'Business Workspace';
+              const roleLabel = (inv.role || 'staff').replace('_', ' ');
+              const isAccepting = acceptingId === inv.id;
+
+              return (
+                <div
+                  key={inv.id}
+                  data-testid="pending-invitation-card"
+                  className="p-5 rounded-2xl border-2 border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-4"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm text-slate-700 dark:text-slate-200">
+                      You&apos;ve been invited to join{' '}
+                      <strong className="font-bold text-slate-900 dark:text-white">{orgName}</strong>{' '}
+                      as <strong className="capitalize text-emerald-700 dark:text-emerald-400">{roleLabel}</strong>
+                    </p>
+                    {inv.organization?.city && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {inv.organization.city}
+                        {inv.organization.businessType ? ` • ${inv.organization.businessType}` : ''}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="accept-join-button"
+                    disabled={acceptingId !== null}
+                    onClick={() => handleAcceptInvitation(inv)}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                  >
+                    {isAccepting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Joining Workspace...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Accept &amp; Join</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {!showCreateForm && (
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(true)}
+              className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline pt-2"
+            >
+              Or create your own new business workspace instead
+            </button>
+          )}
         </div>
       )}
+
+      {showCreateForm && (
+        <>
+          <div className="space-y-2">
+            {isWelcome && pendingInvitations.length === 0 && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800/80 mb-1">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Account created successfully!</span>
+              </div>
+            )}
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Set Up Your Business Workspace
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Enter your shop details to initialize your inventory, point-of-sale register, and tax defaults.
+            </p>
+          </div>
+
+          {errorMessage && pendingInvitations.length === 0 && (
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-start gap-3 text-rose-800 dark:text-rose-200 text-sm animate-in fade-in duration-200">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+              <div className="flex-1 font-medium">{errorMessage}</div>
+            </div>
+          )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Business Name */}
@@ -254,6 +401,8 @@ function OnboardingForm() {
           )}
         </button>
       </form>
+        </>
+      )}
     </div>
   );
 }
