@@ -85,7 +85,6 @@ export default function ReportsPage() {
           role = activeWs.role.toLowerCase().trim();
           setUserRole(role);
           localStorage.setItem('gatiiflow_user_role', role);
-          localStorage.setItem('dukaflow_user_role', role);
         }
       })
       .catch(() => setUserRole(role));

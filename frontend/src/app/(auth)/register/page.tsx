@@ -52,15 +52,11 @@ function RegisterForm() {
       if (data.token) {
         sessionStorage.setItem('gatiiflow_session_token', data.token);
         localStorage.setItem('gatiiflow_session_token', data.token);
-        sessionStorage.setItem('dukaflow_session_token', data.token);
-        localStorage.setItem('dukaflow_session_token', data.token);
       }
 
       if (data.user?.email) {
         localStorage.setItem('gatiiflow_user_email', data.user.email);
         localStorage.setItem('gatiiflow_user_name', data.user.name || name.trim());
-        localStorage.setItem('dukaflow_user_email', data.user.email);
-        localStorage.setItem('dukaflow_user_name', data.user.name || name.trim());
       }
 
       // New users register to create their business workspace -> route to /onboarding
