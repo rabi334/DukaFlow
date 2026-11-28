@@ -65,7 +65,6 @@ export default function DashboardPage() {
         role = activeWs.role.toLowerCase().trim();
         setUserRole(role);
         localStorage.setItem('gatiiflow_user_role', role);
-        localStorage.setItem('dukaflow_user_role', role);
       }
     } catch {
       // Keep existing role if /me fails

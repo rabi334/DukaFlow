@@ -47,18 +47,14 @@ function LoginForm() {
 
       const data = response.data;
       if (data.token) {
-        // Store session token for optional bearer header support (with backwards compatibility)
+        // Store session token for optional bearer header support
         sessionStorage.setItem('gatiiflow_session_token', data.token);
         localStorage.setItem('gatiiflow_session_token', data.token);
-        sessionStorage.setItem('dukaflow_session_token', data.token);
-        localStorage.setItem('dukaflow_session_token', data.token);
       }
 
       if (data.user?.email) {
         localStorage.setItem('gatiiflow_user_email', data.user.email);
         localStorage.setItem('gatiiflow_user_name', data.user.name || '');
-        localStorage.setItem('dukaflow_user_email', data.user.email);
-        localStorage.setItem('dukaflow_user_name', data.user.name || '');
       }
 
       // 2. Fetch authenticated profile to check available business workspaces
@@ -80,8 +76,6 @@ function LoginForm() {
         if (activeWorkspaces.length > 0) {
           localStorage.setItem('gatiiflow_active_org_id', activeWorkspaces[0].id);
           localStorage.setItem('gatiiflow_active_org_name', activeWorkspaces[0].name);
-          localStorage.setItem('dukaflow_active_org_id', activeWorkspaces[0].id);
-          localStorage.setItem('dukaflow_active_org_name', activeWorkspaces[0].name);
         }
       } catch {
         // Fallback: Proceed to target redirect if profile lookup fails

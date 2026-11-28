@@ -64,7 +64,6 @@ export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
         if (user?.name) {
           setUserName(user.name);
           localStorage.setItem('gatiiflow_user_name', user.name);
-          localStorage.setItem('dukaflow_user_name', user.name);
         }
 
         const activeOrgId = localStorage.getItem('gatiiflow_active_org_id') || localStorage.getItem('dukaflow_active_org_id');
@@ -79,9 +78,6 @@ export function Sidebar({ mobileOpen, setMobileOpen }: SidebarProps) {
           localStorage.setItem('gatiiflow_user_role', cleanRole);
           localStorage.setItem('gatiiflow_active_org_id', activeWs.id);
           localStorage.setItem('gatiiflow_active_org_name', activeWs.name);
-          localStorage.setItem('dukaflow_user_role', cleanRole);
-          localStorage.setItem('dukaflow_active_org_id', activeWs.id);
-          localStorage.setItem('dukaflow_active_org_name', activeWs.name);
         }
       })
       .catch(() => {
