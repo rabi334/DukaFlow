@@ -5,7 +5,7 @@ import {
   formatHeaderBusinessLabel,
   clearTenantCachedData,
   WorkspaceSummary,
-} from '../../frontend/src/lib/business-context-utils';
+} from '../src/lib/business-context-utils';
 
 let passed = 0;
 let failed = 0;
@@ -136,7 +136,7 @@ test('7. Tenant-specific cached data is invalidated while session token is prese
 });
 
 test('8. Dashboard layout, Sidebar, Header, and POS contain zero hardcoded Addis Supermarket labels', () => {
-  const frontendSrc = path.resolve(__dirname, '../../frontend/src');
+  const frontendSrc = path.resolve(__dirname, '../src');
   const filesToCheck = [
     'app/(dashboard)/layout.tsx',
     'app/(dashboard)/dashboard/page.tsx',
@@ -153,7 +153,7 @@ test('8. Dashboard layout, Sidebar, Header, and POS contain zero hardcoded Addis
 });
 
 test('9. Dashboard and POS both consume shared useBusiness() context', () => {
-  const frontendSrc = path.resolve(__dirname, '../../frontend/src');
+  const frontendSrc = path.resolve(__dirname, '../src');
   const files = ['app/(dashboard)/dashboard/page.tsx', 'app/pos/page.tsx', 'components/layout/Sidebar.tsx', 'components/layout/Header.tsx'];
   for (const rel of files) {
     const content = fs.readFileSync(path.join(frontendSrc, rel), 'utf8');
@@ -164,7 +164,7 @@ test('9. Dashboard and POS both consume shared useBusiness() context', () => {
 });
 
 test('10. Loading states render skeletons instead of placeholder organization names', () => {
-  const frontendSrc = path.resolve(__dirname, '../../frontend/src');
+  const frontendSrc = path.resolve(__dirname, '../src');
   const sidebar = fs.readFileSync(path.join(frontendSrc, 'components/layout/Sidebar.tsx'), 'utf8');
   const header = fs.readFileSync(path.join(frontendSrc, 'components/layout/Header.tsx'), 'utf8');
   if (sidebar.includes("'My Shop'")) {
